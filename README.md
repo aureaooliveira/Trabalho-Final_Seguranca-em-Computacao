@@ -8,7 +8,7 @@ Relatório de execução, evidências e achados em sistemas propositalmente vuln
 | Aurea | OWASP Juice Shop |
 | Miguel Gewehr de Oliveira | SecNote e NetCheck |
 
-**GROUP_ID:** [matrícula]
+**GROUP_ID:** 2020100875
 
 ## Estrutura
 

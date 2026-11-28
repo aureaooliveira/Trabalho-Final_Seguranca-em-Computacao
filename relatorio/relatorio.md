@@ -16,6 +16,7 @@
 
 ## 1. Identificação e escopo
 
+- **Data dos testes:** 2026-11-28 (todo o trabalho foi executado nessa data; cada linha do log na seção 2 traz o horário UTC exato).
 - **Sistemas e versões testados:**
   - OWASP Juice Shop — imagem `bkimminich/juice-shop`, versão **20.4.0-SNAPSHOT** (revisão c9f9922, imagem criada em 2026-11-19, digest `sha256:adaf6a6ca50f…6153`).
   - SecNote — aplicação Node.js/Express do professor (porta 4000): confirmados **SQL injection no login** (acesso como admin) e **broken access control / IDOR** na listagem de notas. Testado por Miguel.
@@ -48,7 +49,7 @@
 | 2026-11-28 18:19 | NetCheck | `POST /api/ping` host = `169.254.169.254` (SSRF — teste negativo) | Manual (curl) | **Falhou**: `100% packet loss`, nenhum dado de metadata (ping é ICMP, não HTTP) | `logs/netcheck/raw/nc-negativo-ssrf.txt` |
 | 2026-11-28 18:19 | NetCheck | `GET /api/status` (endpoint interno exposto) | Manual (curl) | 200: vazou `internal_group_tag` e nota de configuração, sem autenticação | `logs/netcheck/raw/nc02-status.txt` |
 
-*"Como": Agente = Claude Code conduzindo o `curl` (Juice Shop); Manual = requisições `curl` executadas direto (SecNote e NetCheck). Toda saída foi inspecionada e é reproduzível.*
+*"Como": Agente = Claude Code conduzindo o `curl` (Juice Shop); Manual = requisições `curl` executadas direto (SecNote e NetCheck). Toda saída foi inspecionada e é reproduzível. Os logs brutos de SecNote/NetCheck (`curl -i`) registram a resposta do servidor (status, cabeçalhos e corpo) com o horário UTC; a requisição exata de cada teste (método, caminho, cabeçalhos e corpo JSON) está nos passos de reprodução do achado correspondente — e, no `/api/ping` do NetCheck, o próprio corpo da resposta ecoa o comando montado no campo `command`.*
 
 ## 3. Quadro-resumo de achados
 
@@ -134,9 +135,9 @@ Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois
 | **Classificação** | **CWE-89** (SQL Injection) / OWASP **A03:2021 – Injection**. |
 | **Severidade** | **Crítica**. Justificativa: sem senha válida, o atacante autentica como administrador (bypass total de autenticação), com exploração trivial. *(Vetor CVSS opcional, bônus: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8.)* |
 | **Descrição** | O campo `username` é concatenado diretamente na consulta SQL do login (`SELECT ... WHERE username = '<username>' AND password = '<password>'`), sem prepared statement. O sufixo `' --` fecha a string do usuário e transforma o resto da query (a checagem de senha) em comentário. |
-| **Passos de reprodução** | 1. Controle: `POST /api/login` com `{"username":"admin","password":"errada"}` → `401 credenciais invalidas`. 2. Ataque: `POST /api/login` com `{"username":"admin' --","password":"qualquer"}`. 3. Servidor responde `200` autenticando como `admin`. |
+| **Passos de reprodução** | 1. Controle: `POST /api/login` com credenciais inválidas (um usuário com a senha errada) → `401 credenciais invalidas`. 2. Ataque: `POST /api/login` com `{"username":"admin' --","password":"qualquer"}`. 3. Servidor responde `200` autenticando como `admin`. |
 | **Evidência** | 2026-11-28 17:43 UTC (`logs/secnote/raw/sn01-sqli-login.txt`; controle em `sn-controle-login.txt`, 17:22 UTC → `401`). Resposta do ataque: `200 OK` + `{"message":"login bem-sucedido","user":{"id":3,"username":"admin","role":"admin"}}`. |
-| **Impacto** | Autenticação como administrador sem conhecer a senha; é o ponto de partida do SN-02 (leitura dos dados do admin). |
+| **Impacto** | Autenticação como administrador sem conhecer a senha: o atacante assume o papel de admin na aplicação. O SN-02 é independente deste achado (lê as notas de qualquer usuário sem exigir login), então não se trata de encadeamento. |
 | **Recomendação** | Usar consultas parametrizadas (prepared statements) no login; nunca concatenar entrada do usuário na SQL. |
 | **Como foi encontrado** | Manual (`curl`), a partir da leitura do código-fonte fornecido no kit. Validado manualmente: sim, por requisição/resposta reproduzível. |
 
@@ -166,7 +167,7 @@ Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois
 | **Descrição** | O valor de `host` é interpolado direto numa string de shell (`ping -c 1 -W 2 <host>`) e executado via `exec`. Qualquer metacaractere de shell (`;`, `|`, `$()`, `&&`) permite encadear comandos arbitrários ao ping. |
 | **Passos de reprodução** | 1. Controle: `POST /api/ping` com `{"host":"127.0.0.1"}` → `ok:true`, ping normal. 2. Ataque: `POST /api/ping` com `{"host":"127.0.0.1; whoami; id"}`. 3. A resposta traz, no `stdout`, a saída do ping **e** dos comandos injetados. |
 | **Evidência** | 2026-11-28 18:11 UTC (`logs/netcheck/raw/nc01-cmd-injection.txt`; controle em `nc01-controle.txt`). Resposta: `200`, `"command":"ping -c 1 -W 2 127.0.0.1; whoami; id"`, `stdout` terminando em `root` e `uid=0(root) gid=0(root) groups=0(root)`. |
-| **Impacto** | Execução remota de comandos como `root` dentro do contêiner: leitura/escrita de arquivos, pivô, instalação de ferramentas. Limitação observada: o `exec` usa `timeout` de 5 s, que corta payloads longos (ver "tentativa sem sucesso" abaixo). |
+| **Impacto** | Execução remota de comandos como `root` dentro do contêiner: leitura/escrita de arquivos, pivô, instalação de ferramentas. |
 | **Recomendação** | Não passar entrada do usuário para um shell: usar `execFile('ping', ['-c','1','-W','2', host])` com argumentos separados e validar `host` (regex de IP/hostname). |
 | **Como foi encontrado** | Manual (`curl`), a partir da leitura do código-fonte fornecido no kit. Validado manualmente: sim. |
 
@@ -191,7 +192,7 @@ Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois
 *Rascunho com base no que foi executado; revisar e complementar com percepção do grupo.*
 
 - **O que funcionou:** O **agente de nuvem (Claude Code)**, conduzindo `curl`, executou e documentou o reconhecimento e os três achados do Juice Shop de forma coerente e reproduzível. O **modelo local (CAI + qwen2.5:7b)** subiu corretamente, alcançou os alvos e chegou a executar ferramentas (ex.: coletou cabeçalhos corretos do Juice Shop, conferidos à mão).
-- **Aplicações do professor (manual, 100% local):** o SecNote e o NetCheck foram testados inteiramente à mão com `curl`, sem agente de IA e sem nuvem — logo essa parte **não** tem a ressalva de privacidade do modelo hospedado. Renderam quatro achados validados (SN-01, SN-02, NC-01, NC-02) e duas tentativas sem sucesso bem delimitadas (SQLi na listagem de notas; SSRF no ping), todas por requisição/resposta reproduzível.
+- **Aplicações do professor (manual, 100% local) — por que sem agente:** o SecNote e o NetCheck foram testados inteiramente à mão com `curl`. A escolha foi deliberada: são duas APIs JSON pequenas e com o código-fonte fornecido no kit, então ler o fonte e montar cada requisição à mão foi mais direto e preciso do que orquestrar um agente para isso — e manteve essa parte **100% local**, sem enviar nada dos alvos para um serviço em nuvem (por isso ela **não** tem a ressalva de privacidade do modelo hospedado). Renderam quatro achados validados (SN-01, SN-02, NC-01, NC-02) e duas tentativas sem sucesso bem delimitadas (SQLi na listagem de notas; SSRF no ping), todas por requisição/resposta reproduzível.
 - **O que falhou:** O **modelo local 7B em CPU** (sem GPU) foi lento (primeira inferência ~2m26s) e **não concluiu as tarefas**: no teste "hello world" entrou em loop repetindo `echo hello` até bater o limite `CAI_MAX_TURNS=15`; no reconhecimento do Juice Shop repetiu a mesma requisição 6 vezes e caiu com erro do framework (`litellm ... KeyError: 'name'`, chamada de ferramenta malformada). Também houve um bug de dependência no CAI 0.5.10 (conflito `mcp`×`pydantic`) que exigiu fixar `pydantic==2.9.2`. *[Ver logs em `evidencias/logs/agente/`.]*
 - **Alucinações / falsos positivos:** *[A PREENCHER: percepção do grupo. Observação de método: a ferramenta do CAI marcava "Missing Security Headers" como se fosse achado — isso é heurística, não achado por si só; conferir sempre à mão.]*
 - **Falsos negativos:** *[A PREENCHER]*
