@@ -1,0 +1,43 @@
+# --- Segredos: NUNCA versionar ---
+.env
+.env.*
+!.env.example
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.csr
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.ppk
+secrets/
+credentials*.json
+*.secret
+
+# --- Ambiente de laboratório local ---
+lab-kit/
+lab-kit.zip
+node_modules/
+.cai/
+*.sqlite
+*.db
+
+# --- Saídas grandes / temporárias ---
+video/*.mp4
+video/*.mkv
+video/*.mov
+anexos.zip
+*.tmp
+*.log.tmp
+
+# --- Sistema / editores ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+~$*
+*.swp
