@@ -1,0 +1,11 @@
+### 2026-11-28 18:19:00 UTC  — NC teste negativo: SSRF ao metadata (falha: é ICMP, não HTTP)
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 248
+ETag: W/"f8-8c8lur36JiSj0Q8m+duzKU+2eUw"
+Date: Sat, 28 Nov 2026 18:19:02 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"ok":true,"command":"ping -c 1 -W 2 169.254.169.254","stdout":"PING 169.254.169.254 (169.254.169.254) 56(84) bytes of data.\n\n--- 169.254.169.254 ping statistics ---\n1 packets transmitted, 0 received, 100% packet loss, time 0ms\n\n","stderr":""}

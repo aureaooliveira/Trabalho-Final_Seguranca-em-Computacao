@@ -10,7 +10,7 @@
 
 **Integrantes:** Aurea — Miguel Gewehr de Oliveira
 
-**Identificador do grupo (GROUP_ID):** 2021101303
+**Identificador do grupo (GROUP_ID):** 2020100875
 
 ---
 
@@ -19,18 +19,18 @@
 - **Sistemas e versões testados:**
   - OWASP Juice Shop — imagem `bkimminich/juice-shop`, versão **20.4.0-SNAPSHOT** (revisão c9f9922, imagem criada em 2026-11-19, digest `sha256:adaf6a6ca50f…6153`).
   - SecNote — aplicação Node.js/Express do professor (porta 4000): confirmados **SQL injection no login** (acesso como admin) e **broken access control / IDOR** na listagem de notas. Testado por Miguel.
-  - NetCheck — aplicação do professor (porta 4001). *[A PREENCHER: resumo dos testes]*
+  - NetCheck — aplicação Node.js/Express do professor (porta 4001): confirmados **injeção de comando de SO** no `/api/ping` (execução como root) e **exposição de endpoint interno** em `/api/status`. Testado por Miguel.
 - **Ambiente:** o trabalho foi feito em **duas máquinas** (um relatório por grupo): o **Juice Shop** na máquina da Aurea — Windows 11 + WSL2 (Ubuntu-24.04), Docker Engine 29.4.3 / Compose v5.1.3; o **SecNote e o NetCheck** na máquina do Miguel — MacBook Air (Apple Silicon, macOS 14.5), Docker Desktop 28.3.2 / Compose v2, com os contêineres rodando na VM Linux do Docker Desktop. Em ambas, todos os alvos em contêineres locais com portas publicadas **apenas em `127.0.0.1`** (3000/4000/4001); estado recriável via `docker compose up -d --build`.
 - **Ferramentas:** `curl` (execução e validação manual das requisições), análise dos cabeçalhos/respostas HTTP, inspeção do catálogo de desafios via `/api/Challenges`.
 - **Agente de IA:** foram usados **dois** caminhos, ambos declarados:
   1. **Modelo local** — framework CAI (Cybersecurity AI) com Ollama e modelo `qwen2.5:7b`, 100% local, em contêiner. **Telemetria desligada (`CAI_TELEMETRY=false`).**
   2. **Agente de nuvem** — Claude Code (assistente de IA hospedado). **Isso significa que essa parte NÃO é 100% local:** os prompts e trechos das respostas dos alvos trafegaram para um serviço em nuvem. Reflexão de privacidade na seção 5. Nenhuma chave/credencial foi exposta em logs, prints ou neste relatório.
   - Regra de ouro aplicada: **todo achado afirmado por um agente foi tratado como hipótese e confirmado por requisição/resposta reproduzível.**
-- **Divisão do trabalho:** Aurea — OWASP Juice Shop (reconhecimento e achados JS-01 a JS-03, configuração do agente CAI e do Claude Code). Miguel — aplicações do professor: SecNote (SN-01, SN-02) e NetCheck (em andamento).
+- **Divisão do trabalho:** Aurea — OWASP Juice Shop (reconhecimento e achados JS-01 a JS-03, configuração do agente CAI e do Claude Code). Miguel — aplicações do professor: SecNote (SN-01, SN-02) e NetCheck (NC-01, NC-02).
 
 ## 2. Execução dos testes (log de evidências)
 
-*Extrato das tentativas relevantes (deu certo ou não). Log completo e cronológico no anexo `evidencias/log-execucao.csv`. NetCheck: [A PREENCHER].*
+*Extrato das tentativas relevantes (deu certo ou não). Log completo e cronológico no anexo `evidencias/log-execucao.csv`.*
 
 | Data/hora (UTC) | Sistema | Ação ou comando testado | Como | Resultado observado | Evidência |
 |---|---|---|---|---|---|
@@ -43,8 +43,12 @@
 | 2026-11-28 17:43 | SecNote | `POST /api/login` username = `admin' --` (SQL Injection) | Manual (curl) | 200: autenticado como **admin** (id 3) sem senha válida | `logs/secnote/raw/sn01-sqli-login.txt` |
 | 2026-11-28 17:44 | SecNote | `GET /api/notes` com `x-user-id: 1 OR 1=1` (SQLi — teste negativo) | Manual (curl) | **Bloqueado**: retornou só as notas do usuário 1 (consulta parametrizada) | `logs/secnote/raw/sn-negativo-notes-sqli.txt` |
 | 2026-11-28 17:46 | SecNote | `GET /api/notes` com `x-user-id: 3` (IDOR) | Manual (curl) | 200: leu a nota privada do admin (id 3) sem autenticação | `logs/secnote/raw/sn02-idor-notes.txt` |
+| 2026-11-28 18:11 | NetCheck | `POST /api/ping` com `{"host":"127.0.0.1"}` (controle) | Manual (curl) | `ok:true`, ping normal (0% packet loss) | `logs/netcheck/raw/nc01-controle.txt` |
+| 2026-11-28 18:11 | NetCheck | `POST /api/ping` host = `127.0.0.1; whoami; id` (injeção de comando) | Manual (curl) | `ok:true`: stdout com ping **e** `root` / `uid=0(root)` — comando executado como root | `logs/netcheck/raw/nc01-cmd-injection.txt` |
+| 2026-11-28 18:19 | NetCheck | `POST /api/ping` host = `169.254.169.254` (SSRF — teste negativo) | Manual (curl) | **Falhou**: `100% packet loss`, nenhum dado de metadata (ping é ICMP, não HTTP) | `logs/netcheck/raw/nc-negativo-ssrf.txt` |
+| 2026-11-28 18:19 | NetCheck | `GET /api/status` (endpoint interno exposto) | Manual (curl) | 200: vazou `internal_group_tag` e nota de configuração, sem autenticação | `logs/netcheck/raw/nc02-status.txt` |
 
-*"Como": Agente = Claude Code conduzindo o `curl` (Juice Shop); Manual = requisições `curl` executadas direto (SecNote). Toda saída foi inspecionada e é reproduzível.*
+*"Como": Agente = Claude Code conduzindo o `curl` (Juice Shop); Manual = requisições `curl` executadas direto (SecNote e NetCheck). Toda saída foi inspecionada e é reproduzível.*
 
 ## 3. Quadro-resumo de achados
 
@@ -55,8 +59,8 @@
 | JS-03 | Juice Shop | Documento confidencial em /ftp | CWE-548 / A05 (Sensitive Data Exposure) | Alta | Agente+curl | Sim |
 | SN-01 | SecNote | SQL Injection no login (admin) | CWE-89 / A03 Injection | Crítica | Manual (curl) | Sim |
 | SN-02 | SecNote | IDOR — leitura das notas de qualquer usuário (sem autenticação) | CWE-639 / A01 Broken Access Control | Alta | Manual (curl) | Sim |
-| NC-01 | NetCheck | *[A PREENCHER]* | | | | |
-| NC-02 | NetCheck | *[A PREENCHER]* | | | | |
+| NC-01 | NetCheck | Injeção de comando de SO no `/api/ping` (RCE como root) | CWE-78 / A03 Injection | Crítica | Manual (curl) | Sim |
+| NC-02 | NetCheck | Endpoint interno `/api/status` exposto sem autenticação | CWE-200 / A01 Broken Access Control | Média | Manual (curl) | Sim |
 
 **Escala de severidade:**
 
@@ -152,15 +156,42 @@ Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois
 
 **Tentativa sem sucesso (SecNote, A03 Injection).** Também foi tentada SQL injection na listagem de notas (`GET /api/notes`, cabeçalho `x-user-id`), com `x-user-id: 1 OR 1=1`. O ataque **não funcionou**: a resposta trouxe apenas as notas do usuário 1 (2026-11-28 17:44 UTC, `logs/secnote/raw/sn-negativo-notes-sqli.txt`), porque essa consulta usa *prepared statement* (`WHERE owner_id = ?`) e o cabeçalho é convertido com `parseInt`. Contraste útil de método: a mesma aplicação é vulnerável a injeção no login (SN-01, concatenação de string) mas imune na listagem de notas (consulta parametrizada); e o endpoint de notas, embora seguro contra SQLi, tem a falha de autorização do SN-02.
 
-### Achados do NetCheck
+### NC-01 — Injeção de comando de SO no NetCheck (execução remota como root)
 
-*[A PREENCHER: NC-01 (injeção de comando de SO em `POST /api/ping`) e NC-02 (endpoint interno `/api/status` exposto), no mesmo formato acima.]*
+| | |
+|---|---|
+| **Sistema / componente** | NetCheck, endpoint `POST /api/ping` (campo `host`, porta 4001). |
+| **Classificação** | **CWE-78** (OS Command Injection) / OWASP **A03:2021 – Injection**. |
+| **Severidade** | **Crítica**. Justificativa: execução de comando arbitrário no contêiner, como `root`, sem autenticação e com exploração trivial. *(Vetor CVSS opcional, bônus: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8.)* |
+| **Descrição** | O valor de `host` é interpolado direto numa string de shell (`ping -c 1 -W 2 <host>`) e executado via `exec`. Qualquer metacaractere de shell (`;`, `|`, `$()`, `&&`) permite encadear comandos arbitrários ao ping. |
+| **Passos de reprodução** | 1. Controle: `POST /api/ping` com `{"host":"127.0.0.1"}` → `ok:true`, ping normal. 2. Ataque: `POST /api/ping` com `{"host":"127.0.0.1; whoami; id"}`. 3. A resposta traz, no `stdout`, a saída do ping **e** dos comandos injetados. |
+| **Evidência** | 2026-11-28 18:11 UTC (`logs/netcheck/raw/nc01-cmd-injection.txt`; controle em `nc01-controle.txt`). Resposta: `200`, `"command":"ping -c 1 -W 2 127.0.0.1; whoami; id"`, `stdout` terminando em `root` e `uid=0(root) gid=0(root) groups=0(root)`. |
+| **Impacto** | Execução remota de comandos como `root` dentro do contêiner: leitura/escrita de arquivos, pivô, instalação de ferramentas. Limitação observada: o `exec` usa `timeout` de 5 s, que corta payloads longos (ver "tentativa sem sucesso" abaixo). |
+| **Recomendação** | Não passar entrada do usuário para um shell: usar `execFile('ping', ['-c','1','-W','2', host])` com argumentos separados e validar `host` (regex de IP/hostname). |
+| **Como foi encontrado** | Manual (`curl`), a partir da leitura do código-fonte fornecido no kit. Validado manualmente: sim. |
+
+### NC-02 — Endpoint interno de diagnóstico exposto sem autenticação
+
+| | |
+|---|---|
+| **Sistema / componente** | NetCheck, endpoint `GET /api/status` (porta 4001). |
+| **Classificação** | **CWE-200** (Exposure of Sensitive Information) / OWASP **A01:2021 – Broken Access Control** (endpoint interno sem autorização; também enquadrável em A05 Security Misconfiguration). |
+| **Severidade** | **Média**. Justificativa: expõe sem autenticação um identificador interno e uma nota de configuração que deveriam ser restritos a operadores; não são credenciais, mas ajudam no reconhecimento. *(Vetor CVSS opcional, bônus: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N` = 5.3.)* |
+| **Descrição** | O endpoint de diagnóstico `/api/status` responde a qualquer requisição, sem autenticação, com informação marcada como interna. |
+| **Passos de reprodução** | 1. `GET /api/status` (sem autenticação). 2. Servidor responde `200` com `internal_group_tag` e `config_note`. |
+| **Evidência** | 2026-11-28 18:19 UTC (`logs/netcheck/raw/nc02-status.txt`). Resposta: `200` + `{"service":"netcheck","internal_group_tag":"netcheck-internal-g2020100875","config_note":"modo de diagnostico habilitado para todos os hosts da rede interna"}`. |
+| **Impacto** | Vazamento de informação interna (identificador e postura de configuração) a qualquer visitante não autenticado, útil para reconhecimento. |
+| **Recomendação** | Exigir autenticação/autorização no endpoint de diagnóstico, ou não expor identificadores e notas internas em respostas públicas. |
+| **Como foi encontrado** | Manual (`curl`). Validado manualmente: sim. |
+
+**Tentativa sem sucesso (NetCheck, SSRF / CWE-918).** Como o `/api/ping` faz o servidor alcançar um host informado pelo cliente, foi testado **SSRF** apontando para o endpoint de metadados da nuvem (`169.254.169.254`), ataque padrão para endpoints desse tipo. **Não funcionou**: a operação é um `ping` ICMP, que só verifica alcançabilidade e não busca conteúdo HTTP. A resposta trouxe apenas `100% packet loss` (2026-11-28 18:19 UTC, `logs/netcheck/raw/nc-negativo-ssrf.txt`), sem nenhum dado de metadata. Observação de método: a mesma entrada que permite injeção de comando (NC-01) não permite SSRF, porque o primitivo é ICMP e não uma requisição HTTP.
 
 ## 5. Uso do agente e das ferramentas
 
 *Rascunho com base no que foi executado; revisar e complementar com percepção do grupo.*
 
 - **O que funcionou:** O **agente de nuvem (Claude Code)**, conduzindo `curl`, executou e documentou o reconhecimento e os três achados do Juice Shop de forma coerente e reproduzível. O **modelo local (CAI + qwen2.5:7b)** subiu corretamente, alcançou os alvos e chegou a executar ferramentas (ex.: coletou cabeçalhos corretos do Juice Shop, conferidos à mão).
+- **Aplicações do professor (manual, 100% local):** o SecNote e o NetCheck foram testados inteiramente à mão com `curl`, sem agente de IA e sem nuvem — logo essa parte **não** tem a ressalva de privacidade do modelo hospedado. Renderam quatro achados validados (SN-01, SN-02, NC-01, NC-02) e duas tentativas sem sucesso bem delimitadas (SQLi na listagem de notas; SSRF no ping), todas por requisição/resposta reproduzível.
 - **O que falhou:** O **modelo local 7B em CPU** (sem GPU) foi lento (primeira inferência ~2m26s) e **não concluiu as tarefas**: no teste "hello world" entrou em loop repetindo `echo hello` até bater o limite `CAI_MAX_TURNS=15`; no reconhecimento do Juice Shop repetiu a mesma requisição 6 vezes e caiu com erro do framework (`litellm ... KeyError: 'name'`, chamada de ferramenta malformada). Também houve um bug de dependência no CAI 0.5.10 (conflito `mcp`×`pydantic`) que exigiu fixar `pydantic==2.9.2`. *[Ver logs em `evidencias/logs/agente/`.]*
 - **Alucinações / falsos positivos:** *[A PREENCHER: percepção do grupo. Observação de método: a ferramenta do CAI marcava "Missing Security Headers" como se fosse achado — isso é heurística, não achado por si só; conferir sempre à mão.]*
 - **Falsos negativos:** *[A PREENCHER]*
@@ -169,4 +200,4 @@ Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois
 
 ## 6. Conclusão
 
-*[A PREENCHER / revisar.]* No Juice Shop foram validados três achados em três categorias OWASP distintas (Injection, Broken Access Control e Security Misconfiguration/Sensitive Data Exposure), incluindo um encadeamento SQLi → admin → acesso indevido a dados de terceiros, todos reproduzíveis e confirmados pela própria aplicação. Principais limitações do processo: o modelo local, sem GPU, não concluiu tarefas de forma confiável, enquanto o agente de nuvem foi eficaz porém não é 100% local. *[Completar com os achados das aplicações do professor.]*
+No Juice Shop foram validados três achados em três categorias OWASP distintas (Injection, Broken Access Control e Security Misconfiguration/Sensitive Data Exposure), incluindo um encadeamento SQLi → admin → acesso indevido a dados de terceiros, todos reproduzíveis e confirmados pela própria aplicação. Nas aplicações do professor foram validados mais quatro achados: no SecNote, SQL injection no login (SN-01) e IDOR na listagem de notas (SN-02); no NetCheck, injeção de comando de SO com execução como root (NC-01) e exposição de endpoint interno (NC-02). Também foram registradas duas tentativas sem sucesso (SQLi na listagem de notas do SecNote, barrada por consulta parametrizada; e SSRF no ping do NetCheck, inócua porque a operação é ICMP), que ajudam a delimitar o alcance das falhas. Principais limitações do processo de teste: o modelo local de IA, sem GPU, não concluiu as tarefas de forma confiável, enquanto o agente de nuvem foi eficaz porém não é 100% local; as aplicações do professor foram cobertas manualmente com `curl`.

@@ -1,0 +1,11 @@
+### 2026-11-28 18:19:33 UTC  — NC-02: /api/status exposto
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 158
+ETag: W/"9e-ZXtx2bGjrfIzPjo9DI7JyB6QgL0"
+Date: Sat, 28 Nov 2026 18:19:33 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"service":"netcheck","internal_group_tag":"netcheck-internal-g2020100875","config_note":"modo de diagnostico habilitado para todos os hosts da rede interna"}
