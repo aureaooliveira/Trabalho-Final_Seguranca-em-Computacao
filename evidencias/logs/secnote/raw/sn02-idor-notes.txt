@@ -1,0 +1,11 @@
+### 2026-11-28 17:46:09 UTC  — SN-02: IDOR notas (x-user-id=3)
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 109
+ETag: W/"6d-wFCQ761qgY6yod5upykT7PVrqiE"
+Date: Sat, 28 Nov 2026 17:46:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"notes":[{"id":3,"title":"Credenciais do painel interno","body":"FLAG{secnote_admin_sqli_ok_g2020100875}"}]}

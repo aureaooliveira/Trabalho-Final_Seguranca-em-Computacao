@@ -1,0 +1,11 @@
+### 2026-11-28 17:43:42 UTC  — SN-01: SQLi login admin
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 82
+ETag: W/"52-u8MHVsTzkgCEsdCC6fsmQiRqgBs"
+Date: Sat, 28 Nov 2026 17:43:42 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"message":"login bem-sucedido","user":{"id":3,"username":"admin","role":"admin"}}

@@ -1,0 +1,11 @@
+### 2026-11-28 17:44:39 UTC  — SN teste negativo: SQLi em /api/notes (protegido)
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Content-Type: application/json; charset=utf-8
+Content-Length: 74
+ETag: W/"4a-pBDXZxSSv+hAVBBQsmNFRhjSMNc"
+Date: Sat, 28 Nov 2026 17:44:39 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"notes":[{"id":1,"title":"Lista de compras","body":"Leite, ovos, pao."}]}

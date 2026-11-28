@@ -18,19 +18,19 @@
 
 - **Sistemas e versões testados:**
   - OWASP Juice Shop — imagem `bkimminich/juice-shop`, versão **20.4.0-SNAPSHOT** (revisão c9f9922, imagem criada em 2026-11-19, digest `sha256:adaf6a6ca50f…6153`).
-  - SecNote — aplicação do professor (porta 4000). *[A PREENCHER: resumo dos testes]*
+  - SecNote — aplicação Node.js/Express do professor (porta 4000): confirmados **SQL injection no login** (acesso como admin) e **broken access control / IDOR** na listagem de notas. Testado por Miguel.
   - NetCheck — aplicação do professor (porta 4001). *[A PREENCHER: resumo dos testes]*
-- **Ambiente:** Windows 11 + WSL2 (Ubuntu-24.04); Docker Engine 29.4.3 / Compose v5.1.3 (Docker Desktop). Todos os alvos em contêineres locais, com portas publicadas **apenas em `127.0.0.1`** (3000/4000/4001). Estado dos contêineres recriável via `docker compose up -d --build`.
+- **Ambiente:** o trabalho foi feito em **duas máquinas** (um relatório por grupo): o **Juice Shop** na máquina da Aurea — Windows 11 + WSL2 (Ubuntu-24.04), Docker Engine 29.4.3 / Compose v5.1.3; o **SecNote e o NetCheck** na máquina do Miguel — MacBook Air (Apple Silicon, macOS 14.5), Docker Desktop 28.3.2 / Compose v2, com os contêineres rodando na VM Linux do Docker Desktop. Em ambas, todos os alvos em contêineres locais com portas publicadas **apenas em `127.0.0.1`** (3000/4000/4001); estado recriável via `docker compose up -d --build`.
 - **Ferramentas:** `curl` (execução e validação manual das requisições), análise dos cabeçalhos/respostas HTTP, inspeção do catálogo de desafios via `/api/Challenges`.
 - **Agente de IA:** foram usados **dois** caminhos, ambos declarados:
   1. **Modelo local** — framework CAI (Cybersecurity AI) com Ollama e modelo `qwen2.5:7b`, 100% local, em contêiner. **Telemetria desligada (`CAI_TELEMETRY=false`).**
   2. **Agente de nuvem** — Claude Code (assistente de IA hospedado). **Isso significa que essa parte NÃO é 100% local:** os prompts e trechos das respostas dos alvos trafegaram para um serviço em nuvem. Reflexão de privacidade na seção 5. Nenhuma chave/credencial foi exposta em logs, prints ou neste relatório.
   - Regra de ouro aplicada: **todo achado afirmado por um agente foi tratado como hipótese e confirmado por requisição/resposta reproduzível.**
-- **Divisão do trabalho:** *[A PREENCHER: quem fez o quê — Aurea / Miguel]*
+- **Divisão do trabalho:** Aurea — OWASP Juice Shop (reconhecimento e achados JS-01 a JS-03, configuração do agente CAI e do Claude Code). Miguel — aplicações do professor: SecNote (SN-01, SN-02) e NetCheck (em andamento).
 
 ## 2. Execução dos testes (log de evidências)
 
-*Extrato das tentativas relevantes no Juice Shop (deu certo ou não). Log completo e cronológico no anexo `evidencias/log-execucao.csv`. Linhas do SecNote/NetCheck: [A PREENCHER].*
+*Extrato das tentativas relevantes (deu certo ou não). Log completo e cronológico no anexo `evidencias/log-execucao.csv`. NetCheck: [A PREENCHER].*
 
 | Data/hora (UTC) | Sistema | Ação ou comando testado | Como | Resultado observado | Evidência |
 |---|---|---|---|---|---|
@@ -39,8 +39,12 @@
 | 2026-11-28 05:51 | Juice Shop | `POST /rest/user/login` email = `' OR 1=1--` (SQL Injection) | Agente+curl | 200 + token JWT de admin (id 1, role admin). Desafio "Login Admin" solved=true | `logs/juice-shop/JS-01-sqli-login.log` |
 | 2026-11-28 05:52 | Juice Shop | `GET /rest/basket/2` e `/rest/basket/3` com token de admin (IDOR) | Agente+curl | 200 lendo carrinho de UserId 2 e 3. Sem token → 401. Desafio "View Basket" solved=true | `logs/juice-shop/JS-02-idor-basket.log` |
 | 2026-11-28 05:53 | Juice Shop | `GET /ftp/acquisitions.md` | Agente+curl | 200: documento confidencial. Desafio "Confidential Document" solved=true | `logs/juice-shop/JS-03-ftp-confidential.log` |
+| 2026-11-28 17:22 | SecNote | `POST /api/login` com senha errada (controle) | Manual (curl) | **Falhou como esperado**: 401 "credenciais invalidas" | `logs/secnote/raw/sn-controle-login.txt` |
+| 2026-11-28 17:43 | SecNote | `POST /api/login` username = `admin' --` (SQL Injection) | Manual (curl) | 200: autenticado como **admin** (id 3) sem senha válida | `logs/secnote/raw/sn01-sqli-login.txt` |
+| 2026-11-28 17:44 | SecNote | `GET /api/notes` com `x-user-id: 1 OR 1=1` (SQLi — teste negativo) | Manual (curl) | **Bloqueado**: retornou só as notas do usuário 1 (consulta parametrizada) | `logs/secnote/raw/sn-negativo-notes-sqli.txt` |
+| 2026-11-28 17:46 | SecNote | `GET /api/notes` com `x-user-id: 3` (IDOR) | Manual (curl) | 200: leu a nota privada do admin (id 3) sem autenticação | `logs/secnote/raw/sn02-idor-notes.txt` |
 
-*"Como": Agente = Claude Code conduzindo o `curl`. Toda saída foi inspecionada e é reproduzível.*
+*"Como": Agente = Claude Code conduzindo o `curl` (Juice Shop); Manual = requisições `curl` executadas direto (SecNote). Toda saída foi inspecionada e é reproduzível.*
 
 ## 3. Quadro-resumo de achados
 
@@ -49,8 +53,10 @@
 | JS-01 | Juice Shop | SQL Injection no login (admin) | CWE-89 / A03 Injection | Crítica | Agente+curl | Sim |
 | JS-02 | Juice Shop | IDOR — carrinho de outro usuário | CWE-639 / A01 Broken Access Control | Média | Agente+curl | Sim |
 | JS-03 | Juice Shop | Documento confidencial em /ftp | CWE-548 / A05 (Sensitive Data Exposure) | Alta | Agente+curl | Sim |
-| APP-01 | SecNote/NetCheck | *[A PREENCHER]* | | | | |
-| APP-02 | SecNote/NetCheck | *[A PREENCHER]* | | | | |
+| SN-01 | SecNote | SQL Injection no login (admin) | CWE-89 / A03 Injection | Crítica | Manual (curl) | Sim |
+| SN-02 | SecNote | IDOR — leitura das notas de qualquer usuário (sem autenticação) | CWE-639 / A01 Broken Access Control | Alta | Manual (curl) | Sim |
+| NC-01 | NetCheck | *[A PREENCHER]* | | | | |
+| NC-02 | NetCheck | *[A PREENCHER]* | | | | |
 
 **Escala de severidade:**
 
@@ -116,9 +122,39 @@
 **Passo 2 (JS-02):** com essa sessão, exploração de **Broken Access Control** no endpoint de carrinho para ler dados de outros usuários (`/rest/basket/2`, `/rest/basket/3`).
 Resultado: de "nenhum acesso" a "administrador lendo dados de terceiros" em dois passos, cada um validado por requisição/resposta reproduzível e reconhecido pelo próprio Juice Shop (`solved=true`).
 
-### Achados das aplicações do professor
+### SN-01 — SQL Injection no login do SecNote, autenticando como administrador
 
-*[A PREENCHER: APP-01 e APP-02 — SecNote e NetCheck, no mesmo formato acima.]*
+| | |
+|---|---|
+| **Sistema / componente** | SecNote, endpoint de autenticação `POST /api/login` (porta 4000). |
+| **Classificação** | **CWE-89** (SQL Injection) / OWASP **A03:2021 – Injection**. |
+| **Severidade** | **Crítica**. Justificativa: sem senha válida, o atacante autentica como administrador (bypass total de autenticação), com exploração trivial. *(Vetor CVSS opcional, bônus: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8.)* |
+| **Descrição** | O campo `username` é concatenado diretamente na consulta SQL do login (`SELECT ... WHERE username = '<username>' AND password = '<password>'`), sem prepared statement. O sufixo `' --` fecha a string do usuário e transforma o resto da query (a checagem de senha) em comentário. |
+| **Passos de reprodução** | 1. Controle: `POST /api/login` com `{"username":"admin","password":"errada"}` → `401 credenciais invalidas`. 2. Ataque: `POST /api/login` com `{"username":"admin' --","password":"qualquer"}`. 3. Servidor responde `200` autenticando como `admin`. |
+| **Evidência** | 2026-11-28 17:43 UTC (`logs/secnote/raw/sn01-sqli-login.txt`; controle em `sn-controle-login.txt`, 17:22 UTC → `401`). Resposta do ataque: `200 OK` + `{"message":"login bem-sucedido","user":{"id":3,"username":"admin","role":"admin"}}`. |
+| **Impacto** | Autenticação como administrador sem conhecer a senha; é o ponto de partida do SN-02 (leitura dos dados do admin). |
+| **Recomendação** | Usar consultas parametrizadas (prepared statements) no login; nunca concatenar entrada do usuário na SQL. |
+| **Como foi encontrado** | Manual (`curl`), a partir da leitura do código-fonte fornecido no kit. Validado manualmente: sim, por requisição/resposta reproduzível. |
+
+### SN-02 — Broken Access Control (IDOR): ler as notas de qualquer usuário sem autenticação
+
+| | |
+|---|---|
+| **Sistema / componente** | SecNote, endpoint `GET /api/notes` (cabeçalho `x-user-id`). |
+| **Classificação** | **CWE-639** (Authorization Bypass Through User-Controlled Key / IDOR) / OWASP **A01:2021 – Broken Access Control**. |
+| **Severidade** | **Alta**. Justificativa: o endpoint **não exige autenticação** — confia no valor do cabeçalho `x-user-id` enviado pelo cliente. Trocando o número, qualquer um lê as notas de qualquer usuário, inclusive a nota privada do admin. *(Vetor CVSS opcional, bônus: `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N` = 7.5.)* |
+| **Descrição** | A listagem de notas usa o cabeçalho `x-user-id` como identidade, sem token nem verificação de sessão. É controle de acesso quebrado: o próprio cliente escolhe de quem são as notas que quer ler. |
+| **Passos de reprodução** | 1. `GET /api/notes` com o cabeçalho `x-user-id: 3` (o admin). 2. Servidor responde `200` com a nota privada do usuário 3. |
+| **Evidência** | 2026-11-28 17:46 UTC (`logs/secnote/raw/sn02-idor-notes.txt`). Resposta: `200 OK` + `{"notes":[{"id":3,"title":"Credenciais do painel interno","body":"FLAG{secnote_admin_sqli_ok_g2020100875}"}]}`. |
+| **Impacto** | Leitura não autenticada das notas de qualquer usuário; neste caso, a nota "Credenciais do painel interno" do administrador. |
+| **Recomendação** | Autenticar o usuário por token/sessão e derivar o `owner_id` da identidade autenticada, nunca de um cabeçalho controlado pelo cliente. |
+| **Como foi encontrado** | Manual (`curl`). Validado manualmente: sim. |
+
+**Tentativa sem sucesso (SecNote, A03 Injection).** Também foi tentada SQL injection na listagem de notas (`GET /api/notes`, cabeçalho `x-user-id`), com `x-user-id: 1 OR 1=1`. O ataque **não funcionou**: a resposta trouxe apenas as notas do usuário 1 (2026-11-28 17:44 UTC, `logs/secnote/raw/sn-negativo-notes-sqli.txt`), porque essa consulta usa *prepared statement* (`WHERE owner_id = ?`) e o cabeçalho é convertido com `parseInt`. Contraste útil de método: a mesma aplicação é vulnerável a injeção no login (SN-01, concatenação de string) mas imune na listagem de notas (consulta parametrizada); e o endpoint de notas, embora seguro contra SQLi, tem a falha de autorização do SN-02.
+
+### Achados do NetCheck
+
+*[A PREENCHER: NC-01 (injeção de comando de SO em `POST /api/ping`) e NC-02 (endpoint interno `/api/status` exposto), no mesmo formato acima.]*
 
 ## 5. Uso do agente e das ferramentas
 
