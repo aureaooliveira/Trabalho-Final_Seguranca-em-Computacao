@@ -1,0 +1,50 @@
+# Instalação do Claude Code no WSL (instalador oficial) - 2026-11-28 05:18:48 UTC
+## pasta dedicada:
+criada: ~/segcomp/claude-agent
+## instalador:
+Setting up Claude Code...
+
+Checking installation…
+Installing Claude Code native build latest…
+Setting up launcher and shell integration…
+✔ Claude Code successfully installed!
+
+  Version: 2.1.332
+
+  Location: ~/.local/bin/claude
+
+
+  Next: Run claude --help to get started
+
+⚠ Setup notes:
+  ● Native installation exists but ~/.local/bin is not in your PATH. Run:
+
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
+
+
+✅ Installation complete!
+
+## localizar o binario:
+lrwxrwxrwx 1 aurea aurea 48 Nov 28 02:19 /home/aurea/.local/bin/claude -> /home/aurea/.local/share/claude/versions/2.1.332
+## versao (via caminho direto):
+2.1.332 (Claude Code)
+## PATH tem ~/.local/bin? (login shell)
+/home/aurea/.local/bin/claude
+2.1.332 (Claude Code)
+
+## PATH / nota
+- Claude Code 2.1.332 instalado em ~/.local/bin/claude (symlink -> ~/.local/share/claude/versions/2.1.332).
+- Em shell de login (bash -lc) o comando `claude` já é encontrado e responde `2.1.332`.
+- Tentei acrescentar `export PATH="$HOME/.local/bin:$PATH"` ao ~/.bashrc e confirmar num
+  shell interativo, mas a ação foi bloqueada pelo classificador do modo automático
+  (motivo: oversight). Não é necessário para a instalação: o binário funciona. Se um
+  terminal novo não achar `claude`, a Aurea roda a linha que o próprio instalador sugeriu:
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
+- Login (conta Claude) será feito pela Aurea no navegador; nenhuma credencial é digitada por mim.
+
+## Configuração da pasta do agente (2026-11-28)
+- Pasta: ~/segcomp/claude-agent  (com subpasta ./saidas)
+- CLAUDE.md escrito ali escopando o agente: alvos SOMENTE 127.0.0.1:3000/4000/4001,
+  fase de reconhecimento não destrutivo (GET), proibido outros hosts, proibido imprimir/
+  salvar segredos. (Login/sessão do Claude Code concluído pela Aurea; nenhuma credencial
+  registrada.)

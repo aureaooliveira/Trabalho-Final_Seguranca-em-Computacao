@@ -1,0 +1,22 @@
+# Verificação do ambiente WSL para o Claude Code (agente de nuvem) — 2026-11-28
+# (Somente checagem, nada instalado ainda.)
+
+== Node / npm ==
+- `node` NÃO existe como binário Linux no WSL.
+- O `npm`/`node` que aparecem no PATH são os do WINDOWS, via interop do WSL:
+    npm  -> /mnt/c/nvm4w/nodejs/npm   (nvm4w, Node v18.20.8)
+    node -> /mnt/c/nvm4w/nodejs/node.exe
+    npm config get prefix -> C:\Users\Aurea\AppData\Local\nvm\v18.20.8
+  => Instalar "-g" por esse npm cairia no Windows, não no WSL. Precisamos de um
+     Node Linux no WSL, OU usar o instalador nativo do Claude Code (não precisa de Node).
+
+== Chave de API ==
+- ANTHROPIC_API_KEY: não definido no WSL.
+
+== Acesso ao lab a partir do HOST do WSL (fora da rede Docker) ==
+- http://127.0.0.1:3000  -> 200  (Juice Shop)
+- http://127.0.0.1:4000  -> 200  (SecNote)
+- http://127.0.0.1:4001  -> 200  (NetCheck)
+- `juice-shop` NÃO resolve no host WSL (esperado: os nomes juice-shop/secnote/netcheck
+  só existem dentro da rede Docker). Como o Claude Code vai rodar direto no WSL (não em
+  container), os testes devem apontar para 127.0.0.1:3000 / :4000 / :4001.
