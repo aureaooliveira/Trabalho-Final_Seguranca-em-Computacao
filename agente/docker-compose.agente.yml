@@ -1,0 +1,49 @@
+# Agente de IA (CAI) + modelo local (Ollama), ambos em containers.
+# Objetivo: isolar o shell do agente (que roda SEM sandbox) e o modelo,
+# sem instalar nada no Ubuntu/Windows da Aurea.
+#
+# Subir:   docker compose -f docker-compose.agente.yml up -d --build
+# Baixar o modelo:  docker compose -f docker-compose.agente.yml exec ollama ollama pull qwen2.5:7b
+# Abrir o CAI:      docker compose -f docker-compose.agente.yml exec cai cai
+# Derrubar:         docker compose -f docker-compose.agente.yml down   (o modelo fica no volume)
+
+name: segcomp-agente
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: segcomp-ollama
+    volumes:
+      - ollama-models:/root/.ollama   # modelo persiste aqui; não baixa de novo
+    networks:
+      - agente
+    restart: "no"
+    # Sem portas publicadas no host: o Ollama só é acessível pelo container do CAI.
+
+  cai:
+    build: ./cai
+    container_name: segcomp-cai
+    env_file:
+      - ./.env.cai
+    volumes:
+      - ./.env.cai:/work/.env:ro      # o CAI lê o .env da pasta onde roda
+      - ./saidas:/work/saidas         # espaço para salvar saídas do agente
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - agente       # fala com o Ollama
+      - labkit       # alcança Juice Shop / SecNote / NetCheck pelo nome do serviço
+    tty: true
+    stdin_open: true
+    command: ["sleep", "infinity"]    # fica de pé; use "exec cai cai" para abrir
+    restart: "no"
+
+networks:
+  agente:
+    driver: bridge
+  labkit:
+    external: true          # rede já criada pelo lab-kit
+    name: lab-kit_default
+
+volumes:
+  ollama-models:

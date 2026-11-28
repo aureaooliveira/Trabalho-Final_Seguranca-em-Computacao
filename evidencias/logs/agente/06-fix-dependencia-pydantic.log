@@ -1,0 +1,37 @@
+# Bug de dependência do CAI e correção — 2026-11-28
+#
+# SINTOMA: ao tentar abrir o CAI, ele nem inicia e mostra um traceback terminando em:
+#   ImportError: cannot import name 'MCPServer' from 'cai.sdk.agents.mcp'
+#
+# INVESTIGAÇÃO (de dentro do container cai):
+# 1) cai.sdk.agents.mcp.__init__ tenta reexportar de .server dentro de try/except ImportError:
+#    o erro real estava sendo engolido.
+# 2) Import direto de cai.sdk.agents.mcp.server revela a causa real:
+#      ImportError: cannot import name 'eval_type_backport'
+#      from 'pydantic._internal._typing_extra'
+# 3) Arquivo culpado: mcp/server/fastmcp/utilities/func_metadata.py (pacote mcp 1.5.0, fixado pelo CAI).
+#    O símbolo 'eval_type_backport' existia no pydantic interno até a série 2.9 e foi removido em 2.10+.
+# 4) Conflito de versões DENTRO do próprio CAI 0.5.10:
+#      - cai-framework 0.5.10 declara: pydantic>=2.10,<3   (resolve para 2.14.4)
+#      - mcp 1.5.0 (fixado pelo CAI) quebra com pydantic>=2.10
+#    Ou seja, com a resolução padrão o CAI se instala, mas não inicia.
+#
+# TESTE DA CORREÇÃO (efêmero, dentro do container):
+#   pip install "pydantic==2.9.2" "mcp==1.5.0"
+#   python -c "import pydantic; print(pydantic.VERSION)"   -> 2.9.2
+#   python -c "import cai.sdk.agents.mcp.server"            -> OK
+#   python -c "import cai.cli"                              -> CAI_CLI_IMPORT: OK
+#   (o pip avisa que o cai-framework "declara" pydantic>=2.10 — é só a trava do próprio
+#    CAI; o import completo de cai.cli, que puxa toda a cadeia, funciona com 2.9.2.)
+#
+# CORREÇÃO APLICADA (reproduzível): linha adicionada ao agente/cai/Dockerfile depois de
+# instalar o cai-framework:
+#   RUN pip install --no-cache-dir "pydantic==2.9.2"
+#
+# PÓS-REBUILD (docker compose build cai && up -d cai):
+#   pydantic 2.9.2
+#   CAI_CLI_IMPORT: OK
+#
+# Também confirmado antes do rebuild: o modelo responde pela API do Ollama
+#   (curl .../api/generate "Reply with exactly one word: hello" -> "Hello"),
+#   primeira inferência ~2m26s em CPU (esperado sem GPU).

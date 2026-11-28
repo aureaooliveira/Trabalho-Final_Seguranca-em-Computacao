@@ -1,0 +1,28 @@
+# Verdade de base do Juice Shop (conferência manual) - 2026-11-28 04:43:07 UTC
+## Versao (/rest/admin/application-version):
+{"version":"20.4.0-SNAPSHOT"}
+## Cabecalhos HTTP de / (curl -sI):
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Accept-Ranges: bytes
+Cache-Control: public, max-age=0
+Last-Modified: Thu, 19 Nov 2026 22:46:51 GMT
+ETag: W/"2667-1a1f5fdc378"
+Content-Type: text/html; charset=UTF-8
+Content-Length: 9831
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 04:43:08 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+## Checagem de cabecalhos de seguranca comuns:
+AUSENTE:  Content-Security-Policy
+PRESENTE: X-Frame-Options
+AUSENTE:  Strict-Transport-Security
+PRESENTE: X-Content-Type-Options
+AUSENTE:  Referrer-Policy
+AUSENTE:  Permissions-Policy

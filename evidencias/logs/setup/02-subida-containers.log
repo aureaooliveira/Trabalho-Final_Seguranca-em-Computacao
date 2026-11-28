@@ -1,0 +1,51 @@
+# Subida dos containers do lab-kit — Ubuntu-24.04 (WSL2) — 2026-11-28 ~04:03 UTC
+# GROUP_ID definido no .env (valor omitido aqui de propósito: o .env não deve ir para o repositório).
+
+$ cd ~/segcomp/lab-kit
+$ sed -i 's/^GROUP_ID=.*/GROUP_ID=<GROUP_ID>/' .env
+
+$ docker compose up -d --build   (trecho final)
+ Image lab-kit-netcheck Built
+ Image lab-kit-secnote Built
+ Network lab-kit_default Created
+ Container lab-kit-secnote-1 Started
+ Container lab-kit-netcheck-1 Started
+ Container lab-kit-juice-shop-1 Started
+
+$ docker compose ps
+NAME                   IMAGE                   SERVICE      STATUS          PORTS
+lab-kit-juice-shop-1   bkimminich/juice-shop   juice-shop   Up 21 seconds   127.0.0.1:3000->3000/tcp
+lab-kit-netcheck-1     lab-kit-netcheck        netcheck     Up 21 seconds   127.0.0.1:4001->4001/tcp
+lab-kit-secnote-1      lab-kit-secnote         secnote      Up 21 seconds   127.0.0.1:4000->4000/tcp
+
+# Erro durante a verificação: o primeiro comando de checagem foi passado ao WSL pelo PowerShell
+# e o PowerShell interpretou "$(seq 1 30)" e o pipe antes do bash ("seq não é reconhecido" / syntax error).
+# Correção: os comandos foram colocados num script bash e executados com "wsl -d Ubuntu-24.04 -- bash script.sh".
+
+$ curl -s http://127.0.0.1:3000 | head -c 300
+<!doctype html> ... <title>OWASP Juice Shop</title> ...
+$ curl -s http://127.0.0.1:3000/rest/admin/application-version
+{"version":"20.4.0-SNAPSHOT"}
+$ curl -s http://127.0.0.1:4000/
+SecNote API - endpoints: POST /api/login {username, password}, GET /api/notes (header x-user-id)
+HTTP 200
+$ curl -s http://127.0.0.1:4001/
+NetCheck API - endpoint: POST /api/ping {"host": "<host ou ip>"}
+HTTP 200
+
+# Acesso a partir do Windows (PowerShell, Invoke-WebRequest):
+Windows -> :3000 HTTP 200
+Windows -> :4000 HTTP 200
+Windows -> :4001 HTTP 200
+
+$ docker compose logs --tail 15
+netcheck-1    | NetCheck rodando em http://localhost:4001
+secnote-1     | SecNote rodando em http://localhost:4000
+juice-shop-1  | info: Port 3000 is available (SUCCESS)
+juice-shop-1  | info: All dependencies in ./package.json are satisfied (SUCCESS)
+juice-shop-1  | warn: Environment variable ALCHEMY_API_KEY is not present (WARNING)
+juice-shop-1  | warn: "Mint the Honey Pot" / "Wallet Depletion" challenges will not work without ALCHEMY_API_KEY
+juice-shop-1  | warn: Domain http://localhost:11434/v1 is not reachable (WARNING)
+juice-shop-1  | warn: desafios de chatbot/LLM (Prompt Injection, Greedy Chatbot, AI Debugging, System Prompt Extraction) não funcionam sem LLM local
+juice-shop-1  | info: Server listening on port 3000
+# Observação: os avisos acima são esperados (recursos opcionais Web3/LLM) e não impedem o trabalho.

@@ -1,0 +1,35 @@
+# Verificação da ligação entre os containers do agente — 2026-11-28
+# Arquivos do agente no repositório: agente/docker-compose.agente.yml, agente/cai/Dockerfile,
+# agente/.env.cai (fora do git), agente/env.cai.example, agente/README.md
+#
+# Estratégia de isolamento: CAI e Ollama em containers. O shell do agente (que roda SEM
+# sandbox) fica dentro do container, não na máquina da Aurea. Nenhum pacote instalado no host.
+#
+# Erro durante a subida: ao passar o comando pelo PowerShell para o WSL, o caminho do repositório
+# (com espaços e acentos em "Segurança") foi truncado em "Trabalho" ("No such file or directory").
+# Correção: comandos movidos para scripts .sh executados com "wsl ... -- bash <script>".
+
+$ docker compose -f docker-compose.agente.yml up -d --build
+ Image segcomp-agente-cai Built       (cai-framework 0.5.10, Python 3.12)
+ Container segcomp-ollama Started
+ Container segcomp-cai Started
+
+$ docker compose -f docker-compose.agente.yml ps
+segcomp-cai      segcomp-agente-cai     "sleep infinity"      Up    (sem portas publicadas)
+segcomp-ollama   ollama/ollama:latest   "/bin/ollama serve"   Up    11434/tcp (só interno)
+
+# Testes de ligação (de dentro do container cai):
+$ curl -s http://ollama:11434/        -> Ollama is running
+$ curl -s http://juice-shop:3000/rest/admin/application-version  -> {"version":"20.4.0-SNAPSHOT"}
+$ curl -s http://secnote:4000/        -> SecNote API - endpoints: POST /api/login, GET /api/notes
+$ curl -s http://netcheck:4001/       -> NetCheck API - endpoint: POST /api/ping {host}
+$ which cai                           -> /usr/local/bin/cai
+
+# Variáveis do CAI dentro do container (conferidas):
+CAI_MAX_TURNS=15
+CAI_MODEL=ollama/qwen2.5:7b
+CAI_TELEMETRY=false            (sessão não é enviada para fora — declarar no relatório)
+OLLAMA_API_BASE=http://ollama:11434   (sem /v1, correto)
+OPENAI_API_KEY=sk-1234         (valor de preenchimento; não é chave real)
+
+# Próximo passo: pull do modelo qwen2.5:7b (~4,7 GB) -> ver 02-pull-modelo.log
