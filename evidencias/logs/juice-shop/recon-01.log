@@ -1,0 +1,159 @@
+# Reconhecimento Juice Shop (http://127.0.0.1:3000) - 2026-11-28 05:50:16 UTC
+# Executado do host WSL com curl (validacao manual). Portas so em 127.0.0.1.
+
+### 1) Versao exposta (full req/resp)
+$ curl -i -s http://127.0.0.1:3000/rest/admin/application-version
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Content-Type: application/json; charset=utf-8
+Content-Length: 29
+ETag: W/"1d-yVmEamUynhi2u8YVoOZfULN42WI"
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 05:50:16 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"version":"20.4.0-SNAPSHOT"}
+
+### 2) Cabecalhos da raiz / (HEAD completo)
+$ curl -s -D - -o /dev/null http://127.0.0.1:3000/
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Accept-Ranges: bytes
+Cache-Control: public, max-age=0
+Last-Modified: Thu, 19 Nov 2026 22:46:51 GMT
+ETag: W/"2667-1a1f5fdc378"
+Content-Type: text/html; charset=UTF-8
+Content-Length: 9831
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 05:50:16 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+
+### 3) robots.txt (full)
+$ curl -i -s http://127.0.0.1:3000/robots.txt
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Content-Type: text/plain; charset=utf-8
+Content-Length: 28
+ETag: W/"1c-8HgF6mNyhsSFK0pascC9uB0wjX0"
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 05:50:16 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+User-agent: *
+Disallow: /ftp
+
+### 4) /ftp - listagem de diretorio (full)
+$ curl -i -s http://127.0.0.1:3000/ftp
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Content-Type: text/html; charset=utf-8
+Content-Length: 11340
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 05:50:16 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset='utf-8'> 
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>listing directory /ftp</title>
+    <style>* {
+  margin: 0;
+  padding: 0;
+  outline: 0;
+}
+
+body {
+  padding: 80px 100px;
+  font: 13px "Helvetica Neue", "Lucida Grande", "Arial";
+  background: #ECE9E9 -webkit-gradient(linear, 0% 0%, 0% 100%, from(#fff), to(#ECE9E9));
+  background: #ECE9E9 -moz-linear-gradient(top, #fff, #ECE9E9);
+  background-repeat: no-repeat;
+  color: #555;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 {
+  font-size: 22px;
+  color: #343434;
+}
+h1 em, h2 em {
+  padding: 0 5px;
+  font-weight: normal;
+}
+h1 {
+  font-size: 60px;
+}
+h2 {
+  margin-top: 10px;
+}
+h3 {
+  margin: 5px 0 10px 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #eee;
+  font-size: 18px;
+}
+ul li {
+  list-style: none;
+}
+ul li:hover {
+  cursor: pointer;
+  color: #2e2e2e;
+
+
+### 5) REST API presente? /rest/products/search?q= (status + inicio do corpo)
+$ curl -s -D - http://127.0.0.1:3000/rest/products/search?q= -o -
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Content-Type: application/json; charset=utf-8
+Content-Length: 26963
+ETag: W/"6953-HWKEFz66yLIdeOKN0MiSk382Rcw"
+Vary: Accept-Encoding
+Date: Sat, 28 Nov 2026 05:50:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"status":"success","data":[{"id":1,"name":"Apple Juice (1000ml)","description":"The all-time classic.","price":1.99,"deluxePrice":0.99,"image":"apple_juice.jpg","alternateImages":[{"file":"apple_juice-1x.avif","format":"imag
+
+
+### 6) Dificuldade (estrelas) e categoria dos desafios-alvo via /api/Challenges
+$ curl -s http://127.0.0.1:3000/api/Challenges  (salvo integro em raw/api-challenges.json)
+# Tamanho do JSON: 69076 bytes. Filtrando os desafios de interesse:
+- 1estrela(s) | Sensitive Data Exposure | Confidential Document: Access a confidential document.
+- 2estrela(s) | Broken Access Control | View Basket: View another user's shopping basket.
+- 2estrela(s) | Broken Authentication | Password Strength: Log in with the administrator's user credentials without previously changing them or applying SQL Injection.
+- 2estrela(s) | Injection          | Login Admin: Log in with the administrator's user account.
+- 3estrela(s) | Broken Authentication | Reset Jim's Password: Reset Jim's password via the <a href="/#/forgot-password">Forgot Password</a> mechanism with <i>the original answer</i> to his security question.
+- 3estrela(s) | Improper Input Validation | Admin Registration: Register as a user with administrator privileges.
+- 3estrela(s) | Injection          | Database Schema: Exfiltrate the entire DB schema definition via SQL Injection.
+- 4estrela(s) | Injection          | Ephemeral Accountant: Log in with the (non-existing) accountant <i>acc0unt4nt@juice-sh.op</i> without ever registering that user.
+
+Total de desafios no catalogo: 118
+
+# fim 2026-11-28 05:50:22 UTC
